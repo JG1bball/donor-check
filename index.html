@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Donor Check · Nonprofit development</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:4vh 5%;max-width:1080px;background:#f3f6f2;color:#153933;font:16px/1.55 system-ui}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #cddad4}header b{font-size:21px;letter-spacing:-.6px}
+small,span{font-size:14px;color:#45615b}h1{font:normal clamp(34px,5vw,56px)/1.05 Georgia;margin:40px 0 14px;letter-spacing:-1.5px}
+h2{font-size:20px;margin:0 0 8px}p{margin:8px 0 20px;max-width:70ch}
+section{border:1px solid #d6e1db;background:white;padding:clamp(16px,3vw,30px);border-radius:18px;margin:20px 0}
+button,select{font:inherit;border:1px solid #aec8bc;border-radius:9px;padding:11px 16px;color:inherit;background:white;cursor:pointer;font-weight:600}
+.primary{background:#106452;color:white;border-color:#106452}button:hover{box-shadow:0 0 0 3px #92cbb8}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+label{flex:1;min-width:150px;font-size:14px}select{display:block;width:100%;margin-top:5px;text-overflow:ellipsis}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}
+.summary div{background:#e9f5ef;padding:16px;border-radius:12px;overflow-wrap:anywhere}.summary div:nth-child(2){background:#fff2d9}
+strong{display:block;font-size:24px}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:10px 6px;border-bottom:1px solid #e0e7e3}
+#err{color:#962e1e;font-weight:600}footer{font-size:14px;color:#49615b;margin-bottom:32px}
+nav{margin-top:24px}input:not([hidden]){display:block;width:100%;margin:5px 0 14px;border-radius:8px;padding:12px;border:1px solid #aec8bc;color:inherit;font:inherit}input:disabled{background:#eee}form .row{align-items:start}form select{margin-bottom:14px}article{padding:18px 0;border-top:1px solid #ddd;overflow-wrap:anywhere}article button{margin-right:8px;padding:5px 10px}h3{margin:5px 0}#queue{margin-top:16px}progress{width:100%;accent-color:#106452}#next{overflow-wrap:anywhere}
+</style>
+<header><b>◈ Donor Check</b><span>Offline tool &nbsp; / &nbsp; USD</span></header>
+<nav class="actions" aria-label="Workspace"><button id="planning" class="primary">Development plan</button><button id="audit">Gift checker</button></nav>
+<main id="plan">
+<h1>Development plan</h1>
+<p>Track consulting work, funding requests and next steps for one organization. Save a separate plan for each client.</p>
+<div class="actions"><button id="example">Try a sample plan</button><button id="openPlan">Open plan</button><button class="primary" id="exportPlan">Save plan as JSON</button><button id="newPlan">New plan</button></div>
+<input type="file" accept=".json" hidden id="json">
+<small id="notice" role="status">Changes stay in memory until you save. Use aliases and keep files private.</small>
+<section>
+<div class="row"><label>Organization or project<input id="org" maxlength="120" placeholder="Organization name"></label><label>Fundraising goal (USD)<input id="goal" type="number" min="0" max="999999999" step=".01" placeholder="0.00"></label></div>
+<div class="summary"><div>Received<strong id="received"></strong></div><div>Remaining to goal<strong id="gap"></strong></div><div>Open asks<strong id="asks"></strong></div><div>Due or overdue<strong id="due"></strong></div></div>
+<progress id="meter" max="100" value="0"></progress>
+<small id="progressText"></small>
+<p id="next"></p>
+</section>
+<section>
+<h2 id="editTitle">Add a work item</h2>
+<form id="item">
+<div class="row"><label>Workstream<select id="kind"></select></label><label>Project or opportunity<input required id="title" maxlength="150" placeholder="Spring appeal"></label><label>Stage<select id="stage"></select></label></div>
+<div class="row"><label>Owner or team<input id="owner" maxlength="80" placeholder="Development"></label><label>Next deadline<input type="date" id="deadline" required min="1000-01-01" max="9999-12-31"></label><label>Ask or gift (USD)<input id="money" type="number" min="0" max="999999999" step=".01"></label></div>
+<label>Next action or outcome<input required id="action" maxlength="400" placeholder="Schedule a discovery call and agree on deliverables"></label>
+<div class="actions"><button class="primary" id="add">Add item</button><button type="button" id="cancelEdit">Reset form</button></div>
+</form>
+<small>Use one entry per funding request. Update its stage as it progresses. Only received gifts count toward the goal. Gift checks never change the plan.</small>
+</section>
+<section>
+<div class="row"><h2>Work queue</h2><label>Filter by workstream<select id="filter"></select></label><label>Show<select id="view"><option>All items</option><option>Active</option><option>Due or overdue</option><option>Closed</option></select></label></div>
+<div id="queue"></div>
+</section>
+</main>
+<main id="checker" hidden>
+<h1>Check gifts before import</h1>
+<p>Catch possible duplicates, invalid dates, email issues and unusual amounts before adding gifts to your CRM.</p>
+<section>
+<div class="actions"><button class="primary" id="choose">Choose a CSV</button><button id="demo">Try fictional gifts</button></div>
+<input hidden type="file" id="file" accept=".csv,text/csv">
+<small>UTF-8 CSV · Up to 5 MB · Your file stays on this device.</small>
+<div role="alert" id="err"></div>
+</section>
+<section hidden id="mapping">
+<div class="row"><h2 id="source"></h2><button id="clear">Clear data</button></div>
+<p>Confirm each column. Use YYYY-MM-DD dates and positive USD amounts with up to two decimal places.</p>
+<div class="row">
+<label>Donor email<select id="email"></select></label>
+<label>Gift date<select id="date"></select></label>
+<label>Gift amount<select id="amount"></select></label>
+<button class="primary" id="run">Check gifts</button>
+</div>
+</section>
+<section hidden id="results" aria-live="polite">
+<div class="row"><h2>Gift review</h2><button id="save">Download report CSV</button></div>
+<div class="summary"><div>Ready<strong id="ready"></strong></div><div>Review<strong id="review"></strong></div><div>Ready subtotal<strong id="total"></strong></div></div>
+<p id="note"></p>
+<table><thead><tr><th>Record</th><th>What to check</th></tr></thead><tbody id="issues"></tbody></table>
+</section>
+</main>
+<footer>Gift checker · Record 1 is the first gift after the header. Blank lines are skipped. Verify matching gifts against receipts before removing anything. Keep reports private because they include donor emails.</footer>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const fields = ['email','date','amount'].map(el);
+const sample = 'email,date,amount\navery@example.org,2026-10-05,"$1,250.50"\nsam@example.org,2026-10-06,25\nSAM@example.org,2026-10-06,25.00\nlee@example.org,2026-02-30,15';
+let records = [], report = '', version = 0;
+function parseCSV(text) {
+  const rows = [];
+  let row = [], value = '', quoted = false, closed = false;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i] ?? '\n';
+    if (quoted) {
+      if (c !== '"') value += c;
+      else if (text[i+1] === '"') { value += '"'; i++; }
+      else { quoted = false; closed = true; }
+    } else if (c === ',' || c === '\r' || c === '\n') {
+      if (c === ',' || row.length || value || closed) row.push(value);
+      value = ''; closed = false;
+      if (c !== ',') {
+        if (row.length) rows.push(row);
+        if (rows.length > 50001) throw Error('Split the file into at most 50,000 gifts per check.');
+        row = [];
+        if (c === '\r' && text[i+1] === '\n') i++;
+      }
+    } else if (closed || (c === '"' && value)) throw Error('Unexpected CSV quote or text after a closing quote.');
+    else if (c === '"') quoted = true;
+    else value += c;
+  }
+  if (quoted) throw Error('Unclosed CSV quote.');
+  if (rows.length < 2) throw Error('Include a header and at least one gift.');
+  const names = rows.shift().map(s => s.trim());
+  if (names.length > 500 || names.some(n => !n) || new Set(names.map(n=>n.toLowerCase())).size !== names.length)
+    throw Error('Use up to 500 unique, nonblank column names.');
+  const bad = rows.findIndex(row => row.length !== names.length);
+  if (bad >= 0) throw Error('Wrong column count in record ' + (bad+1) + '. Quote values containing commas.');
+  return [names, rows];
+}
+function usd(n) { return (n/100n) + '.' + String(n%100n).padStart(2,'0'); }
+function check(row, cols) {
+  let [email,date,amount] = cols.map(i => row[i].trim());
+  email = email.toLowerCase();
+  const flags = [];
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) flags.push('check_email');
+  if (/^[=+@-]|[\x00-\x1f]/.test(email)) flags.push('unsafe_email');
+  const d = new Date(date + 'T00:00:00Z');
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(d) || d.toISOString().slice(0,10) !== date)
+    flags.push('check_date');
+  const m = amount.length <= 24 && /^\$?([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.([0-9]{1,2}))?$/.exec(amount);
+  const cents = m ? BigInt(m[1].replaceAll(',',''))*100n + BigInt((m[2] || '').padEnd(2,'0')) : 0n;
+  if (!cents) flags.push('check_amount');
+  return {email,date,cents,flags,key:JSON.stringify([email,date,usd(cents)])};
+}
+function invalidate() {
+  el('results').hidden = true;
+  el('err').textContent = report = '';
+  el('issues').replaceChildren();
+}
+function reset() {
+  version++;
+  invalidate();
+  records = [];
+  fields.forEach(f => f.replaceChildren());
+  el('mapping').hidden = true;
+  el('file').value = '';
+}
+function load(text, demo) {
+  const [names, rows] = parseCSV(text.replace(/^\uFEFF/,''));
+  records = rows;
+  fields.forEach(f => {
+    f.add(new Option('Select column',''));
+    names.forEach((name,i) => f.add(new Option(name,String(i))));
+    f.selectedIndex = names.findIndex(n => n.toLowerCase() === f.id) + 1;
+  });
+  el('source').textContent = (demo ? 'Fictional sample' : 'Your CSV') + ' · ' + rows.length + ' records';
+  el('mapping').hidden = false;
+  if (demo) run();
+}
+const messages = {check_email:'Check email',unsafe_email:'Unsafe email for spreadsheets',check_date:'Check date',check_amount:'Check amount',possible_duplicate:'Possible duplicate'};
+function run() {
+  invalidate();
+  const cols = fields.map(f => f.selectedIndex-1);
+  if (cols.includes(-1) || new Set(cols).size !== 3) {
+    el('err').textContent = 'Choose three different columns.';
+    return;
+  }
+  const gifts = records.map(row => check(row,cols));
+  const counts = new Map();
+  for (const g of gifts) if (!g.flags.length) counts.set(g.key,(counts.get(g.key)||0)+1);
+  let ready = 0, total = 0n;
+  const output = ['record,status,issues,email,date,amount_usd'];
+  gifts.forEach(({email,date,cents,key,flags},i) => {
+    if (counts.get(key)>1) flags.push('possible_duplicate');
+    if (flags.length) {
+      output.push([i+1,'review',flags.join('|'),'','',''].join(','));
+      if (el('issues').rows.length < 50) {
+        const tr = el('issues').insertRow();
+        tr.insertCell().textContent = i+1;
+        tr.insertCell().textContent = flags.map(f=>messages[f]).join(' · ');
+      }
+    } else {
+      ready++; total += cents;
+      output.push([i+1,'ready','','"'+email.replaceAll('"','""')+'"',date,usd(cents)].join(','));
+    }
+  });
+  report = output.join('\r\n')+'\r\n';
+  const review = gifts.length-ready;
+  el('ready').textContent = ready;
+  el('review').textContent = review;
+  el('total').textContent = '$'+usd(total).replace(/\B(?=(\d{3})+\.)/g,',');
+  el('note').textContent = review ? 'The subtotal excludes flagged gifts. Showing '+Math.min(review,50)+' of '+review+' flagged records. Download for all rows.' : 'All gifts passed these checks. Reconcile the subtotal before import.';
+  el('issues').closest('table').hidden = !review;
+  el('results').hidden = false;
+}
+fields.forEach(f => f.onchange = invalidate);
+el('choose').onclick = () => el('file').click();
+el('file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  reset();
+  const current = version;
+  if (file.size > 5000000) { el('err').textContent = 'Choose a file of 5 MB or less.'; return; }
+  try {
+    const data = await file.arrayBuffer();
+    if (current === version) load(new TextDecoder('utf-8',{fatal:true}).decode(data),false);
+  } catch (err) {
+    if (current === version) el('err').textContent = err instanceof TypeError ? 'Save as UTF-8 CSV and try again.' : err.message;
+  }
+};
+el('demo').onclick = () => { reset(); load(sample,true); };
+el('clear').onclick = reset;
+el('run').onclick = run;
+el('save').onclick = () => {
+  if (!report) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([report],{type:'text/csv;charset=utf-8'}));
+  a.download = 'donor-check-report.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+
+const stages = {
+  'Consulting':['Discovery','Assessment','Recommendations','Implementation','Complete'],
+  'Donor cultivation':['Identify','Qualify','Cultivate','Ask planned','Complete'],
+  'Gift request':['Prospect','Asked','Pledged','Received','Declined'],
+  'Grant':['Research','Draft','Submitted','Awarded','Received','Declined'],
+  'Sponsorship':['Prospect','Proposal sent','Pledged','Received','Declined'],
+  'Campaign':['Planning','Active','Reconciliation','Complete'],
+  'Stewardship':['Thank-you','Impact report','Renewal','Complete'],
+  'Board development':['Recruitment','Onboarding','Engagement','Complete']
+};
+const keys = ['kind','title','stage','owner','deadline','money','action'];
+const funding = kind => stages[kind].includes('Received');
+const closed = r => ['Complete','Received','Declined'].includes(r.stage);
+const today = () => {
+  const d = new Date();
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+};
+const dollars = n => (n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const centsOf = s => Math.round(Number(s)*100);
+const validMoney = s => /^(?:\d{1,9}(?:\.\d{1,2})?)?$/.test(s) && Number(s)<=999999999;
+let items = [], editing = -1, dirty = false;
+function status(text) { el('notice').textContent = text; }
+function changed() { dirty = true; status('Unsaved changes. Save a plan before closing or reloading.'); }
+function populate(id, options) {
+  el(id).replaceChildren();
+  options.forEach(v=>el(id).add(new Option(v,v)));
+}
+populate('kind',Object.keys(stages));
+populate('filter',['All workstreams',...Object.keys(stages)]);
+function updateKind() {
+  const kind = el('kind').value;
+  populate('stage',stages[kind]);
+  el('money').disabled = !funding(kind);
+  el('money').required = funding(kind);
+  if (!funding(kind)) el('money').value = '';
+}
+function edit(i=-1) {
+  editing = i;
+  el('item').reset();
+  if (i>=0) el('kind').value = items[i].kind;
+  updateKind();
+  if (i>=0) keys.forEach(k=>el(k).value=items[i][k]);
+  el('editTitle').textContent = i<0 ? 'Add a work item' : 'Edit work item';
+  el('add').textContent = i<0 ? 'Add item' : 'Update item';
+}
+function summary(list,goal,day) {
+  const active = list.filter(r=>!closed(r)).sort((a,b)=>a.deadline.localeCompare(b.deadline));
+  const sum = rows => rows.reduce((s,r)=>s+centsOf(r.money),0);
+  const received = sum(list.filter(r=>r.stage==='Received'));
+  return {received, gap:Math.max(0,goal-received), asks:sum(active.filter(r=>funding(r.kind))),
+    due:active.filter(r=>r.deadline<=day).length, next:active[0]};
+}
+function draw() {
+  const day = today(), goal = validMoney(el('goal').value) ? centsOf(el('goal').value) : 0;
+  const s = summary(items,goal,day);
+  for (const k of ['received','gap','asks']) el(k).textContent = dollars(s[k]);
+  if (!goal) el('gap').textContent = 'Set a goal';
+  el('due').textContent = s.due;
+  const pct = goal ? 100*s.received/goal : 0;
+  el('meter').value = Math.min(100,pct);
+  el('progressText').textContent = goal ? pct.toFixed(1)+'% of goal received' : 'Enter a goal to measure progress.';
+  el('next').textContent = s.next ? 'Next up · '+s.next.deadline+' · '+s.next.title+' — '+s.next.action : 'No open actions.';
+  const box = el('queue');
+  box.replaceChildren();
+  const view = el('view').selectedIndex;
+  items.map((r,i)=>({r,i})).sort((a,b)=>Number(closed(a.r))-Number(closed(b.r)) || a.r.deadline.localeCompare(b.r.deadline)).forEach(({r,i})=>{
+    if (el('filter').selectedIndex && el('filter').value!==r.kind) return;
+    if (view===1 && closed(r) || view===2 && (closed(r)||r.deadline>day) || view===3 && !closed(r)) return;
+    const card = document.createElement('article');
+    function line(tag,text) {
+      const x = document.createElement(tag);
+      x.textContent = text; card.append(x); return x;
+    }
+    line('small',[r.kind,r.stage,r.owner||'Unassigned',r.deadline,!closed(r)&&r.deadline<=day?'Due now or overdue':''].filter(Boolean).join(' · '));
+    line('h3',r.title+(r.money?' · '+dollars(centsOf(r.money)):''));
+    line('p',r.action);
+    line('button','Edit').onclick = ()=>{edit(i);el('title').focus();};
+    line('button','Delete').onclick = ()=>{
+      if (confirm('Delete this work item?')) {items.splice(i,1);edit();changed();draw();}
+    };
+    box.append(card);
+  });
+  if (!box.children.length) box.textContent = 'No matching items. Add one above or change the filters.';
+}
+function validItem(r) {
+  return r && keys.every(k=>typeof r[k]==='string' && r[k].length<=400) &&
+    Object.hasOwn(stages,r.kind) && stages[r.kind].includes(r.stage) && r.title.trim() && r.action.trim() &&
+    r.title.length<=150 && r.owner.length<=80 && /^[1-9]\d{3}-\d\d-\d\d$/.test(r.deadline) &&
+    !isNaN(Date.parse(r.deadline)) && new Date(r.deadline).toISOString().slice(0,10)===r.deadline &&
+    (funding(r.kind) ? validMoney(r.money)&&Number(r.money)>0 : r.money==='');
+}
+el('item').onsubmit = e=>{
+  e.preventDefault();
+  const r = Object.fromEntries(keys.map(k=>[k,el(k).value.trim()]));
+  if (!validItem(r)) return alert('Check the fields. Funding amounts must be positive, with up to two decimal places.');
+  if (editing<0 && items.length>=1000) return alert('Use a separate plan after 1,000 items.');
+  if (editing<0) items.push(r); else items[editing]=r;
+  el('filter').selectedIndex = el('view').selectedIndex = 0;
+  edit(); changed(); draw();
+};
+el('cancelEdit').onclick=()=>edit();
+el('kind').onchange=updateKind;
+el('filter').onchange=el('view').onchange=draw;
+el('org').oninput=el('goal').oninput=()=>{changed();draw();};
+function replacePlan(data,sample=false) {
+  if (data?.version!==1 || typeof data.org!=='string' || data.org.length>120 || typeof data.goal!=='string' ||
+      !validMoney(data.goal) || !Array.isArray(data.items) || data.items.length>1000 || !data.items.every(validItem))
+    throw Error('Invalid plan');
+  if ((dirty || items.length) && !confirm('Replace this plan? Save any changes first.')) return;
+  items = data.items.map(r=>Object.fromEntries(keys.map(k=>[k,r[k]])));
+  el('org').value=data.org; el('goal').value=data.goal;
+  el('filter').selectedIndex=el('view').selectedIndex=0;
+  edit();draw();dirty=false;status(sample?'Fictional sample. Choose New plan before starting your own.':'Plan ready. Save changes before closing.');
+}
+el('newPlan').onclick=()=>replacePlan({version:1,org:'',goal:'',items:[]});
+el('example').onclick=()=>{
+  const rows = [
+    ['Consulting','Fundraising assessment','Discovery','Consultant',-1,'','Interview the board chair about last year’s renewal rate.'],
+    ['Grant','After-school program','Draft','Grants team',7,'12000','Confirm the program budget with finance.'],
+    ['Sponsorship','Community 5K','Proposal sent','Partnerships',3,'3000','Follow up on the route sponsorship proposal.'],
+    ['Gift request','Spring appeal gift','Received','Development',0,'5000','Gift reconciled with the ledger.'],
+    ['Stewardship','Spring appeal thanks','Thank-you','Director',1,'','Send a personal thank-you and schedule an impact update.']
+  ];
+  const list = rows.map(row=>{
+    const d = new Date(today());d.setUTCDate(d.getUTCDate()+row[4]);row[4]=d.toISOString().slice(0,10);
+    return Object.fromEntries(keys.map((k,i)=>[k,row[i]]));
+  });
+  replacePlan({version:1,org:'Harbor Youth Club (fictional)',goal:'25000',items:list},true);
+};
+el('openPlan').onclick=()=>el('json').click();
+el('json').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value='';
+  if (!f) return;
+  try { if (f.size>5000000) throw Error(); replacePlan(JSON.parse(await f.text())); }
+  catch {alert('Choose a valid Donor Check plan under 5 MB.');}
+};
+el('exportPlan').onclick=()=>{
+  if (!validMoney(el('goal').value) || !el('goal').checkValidity()) return alert('Check the fundraising goal.');
+  const data = {version:1,org:el('org').value,goal:el('goal').value,items};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download='development-plan-'+today()+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  dirty=false;status('Download requested. Verify the file before closing. Only added or updated items are included.');
+};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
+function switchView(plan) {
+  el('plan').hidden=!plan; el('checker').hidden=plan;
+  el('planning').className=plan?'primary':'';el('audit').className=plan?'':'primary';
+}
+el('planning').onclick=()=>switchView(true);
+el('audit').onclick=()=>switchView(false);
+edit();draw();
+</script>
+</html>
