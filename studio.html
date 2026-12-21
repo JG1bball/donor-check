@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Donor Check | Consulting studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#143831;font:16px/1.5 system-ui}header{background:#103d36;color:white;padding:26px 5%}main,header div{max-width:1120px;margin:auto}main{padding:22px}h1,h2,p{margin:0 0 12px}h1{font:clamp(30px,5vw,46px) Georgia}h2{font:29px Georgia}small,label{font-size:14px}button,.open{font:inherit;cursor:pointer;border:1px solid #bccdc4;background:white;color:#14473f;border-radius:8px;padding:9px 13px}button:hover,.open:hover{background:#def2dd}button[aria-current=true],.primary{background:#bced96;color:#143831;border-color:#bced96}nav,.flex{display:flex;gap:7px;flex-wrap:wrap;align-items:center}nav{margin:22px 0}section,article{background:white;border:1px solid #d8dfd8;padding:21px;border-radius:14px;margin-bottom:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px}article{margin:0;padding:16px}strong{display:block;font-size:26px;overflow-wrap:anywhere}input,select,textarea{font:inherit;color:inherit;background:#fafbf8;padding:9px;width:100%;border:1px solid #b8c9bf;border-radius:6px;margin:4px 0 10px}textarea{min-height:105px}input[type=checkbox]{width:auto;margin-right:10px}aside{background:#e4efea;padding:16px;border-left:4px solid #267e65;margin:14px 0}#warning{color:#872c16;background:#ffeddf}#warning:empty{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 system-ui}progress{width:100%;accent-color:#16725d}footer{margin:24px 0}#status{color:#ceffa9}button:focus-visible,input:focus-visible{outline:3px solid #de943f}
+</style>
+<header><div><small>DONOR CHECK &nbsp; / &nbsp; CONSULTING STUDIO</small><h1>From evidence to a board decision</h1>
+<p>Fictional youth club exercise · Work stays in this tab until you save. Use fictional data only.</p>
+<div class=flex><button id=save class=primary>Save case</button><button id=open>Open case</button><input hidden type=file id=file accept=".json"><button id=reset>Restart example</button><span role=status id=status></span></div></div></header>
+<main><div class=grid id=metrics></div><div role=alert id=warning></div>
+<nav aria-label="Consulting tools"></nav><section id=panel></section>
+<aside id=coach></aside><footer>Practice rule · Guarantee places only when available program cash covers all costs. This exercise uses a separate case file from the Donor Check planner. <a href="https://github.com/JG1bball/donor-check/blob/nonprofit-consulting-practice/CONSULTING-PRACTICE.md">Read the eight-week guide</a></footer></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n),pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'No baseline';
+const initial={name:'Youth club · Fall season',cash:5000,other:0,fixed:10000,unit:150,seats:100,prior:80,repeat:48,fresh:20,ask:250,gifts:20,enrolled:80,first:60,completed:48,board:[false,false,false,false],goal:'Offer free places without committing unfunded costs.',owner:'Program director',due:'Day 12',measure:'Confirm eligible receipts before booking.',fallback:'Delay booking and update families.',memo:'',evidence:'',reflection:'',requests:[{title:'Local sponsor',type:'Sponsorship',amount:3000,stage:'Open',due:'Day 21',owner:'Development lead',action:'Confirm payment date'},{title:'Practice grant A',type:'Grant',amount:12000,stage:'Open',due:'Unconfirmed',owner:'Grants lead',action:'Verify decision timeline'}]};
+let d=structuredClone(initial),tab=0;
+const titles=['Overview','Fundraising','Grants & requests','Finance','Board','Strategy','Impact','Portfolio'];
+const checks=['The board reviewed program cash and restrictions.','A spending approver is named.','The board reviewed equitable access if places are limited.','The next review date and decision are recorded.'];
+const prompts=['The chair wants to promise 100 places Friday. What can you promise today? The facility deadline is day 14.','Draft a renewal message. How many additional gifts would you need if only half your prospects gave?','Change the sponsor from Open to Pledged to Received. Explain exactly when the cash gap changes.','Try 60 places. What costs remain fixed? Test a spending restriction by moving part of receipts into unavailable funds.','Mark only items you can support. Which missing control would change your recommendation?','Name one action the team can take before funding is certain. Give it an owner and a deadline.','What could explain missed sessions? Identify a question to ask families before drawing a conclusion.','Defend your recommendation in three minutes. Save the case to revise it later and export your brief for review.'];
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+function field(k,label,o=d,i='',options=null){
+let val=o[k],attr=' data-key="'+k+'" data-row="'+i+'"';
+return '<label>'+label+(options?'<select'+attr+'>'+options.map(x=>'<option '+(x===val?'selected':'')+'>'+x+'</option>').join('')+'</select>': ['memo','reflection','evidence'].includes(k)?'<textarea'+attr+'>'+esc(val)+'</textarea>':'<input'+attr+' value="'+esc(val)+'" '+(typeof val==='number'?'type=number min=0 max=10000000 step='+(['cash','other','fixed','unit','amount','ask'].includes(k)?'0.01':'1'):'maxlength=200')+'>')+'</label>'}
+const grid=(...items)=>'<div class=grid>'+items.join('')+'</div>',cards=items=>items.map(([label,v])=>'<article>'+label+'<strong>'+esc(v)+'</strong></article>').join('');
+const cents=x=>Math.round(x*100);
+function calc(){
+let sum=s=>d.requests.filter(r=>r.stage===s).reduce((a,r)=>a+cents(r.amount),0);
+let gross=cents(d.cash)+sum('Received'),cash=gross-cents(d.other),cost=cents(d.fixed)+d.seats*cents(d.unit),gap=Math.max(cost-cash,0),pending=sum('Open')+sum('Pledged');
+let errors=[];
+if(cash<0)errors.push('Unavailable funds exceed receipts.');
+if(d.repeat>d.prior)errors.push('Returning donors exceed prior donors.');
+if(d.first>d.enrolled||d.completed>d.enrolled)errors.push('Attendance or completion exceeds enrollment.');
+if(!d.seats)errors.push('Choose at least one planned place.');
+if(document.querySelector('#panel input:invalid'))errors.push('Check blank or invalid numbers. Use whole counts and up to two decimals for dollars.');
+return {gross,cash,cost,gap,pending,errors,sum}}
+function render(){
+document.querySelector('nav').innerHTML=titles.map((t,i)=>'<button data-tab="'+i+'" aria-current="'+(i===tab)+'">'+t+'</button>').join('');
+let f=field,body='';
+switch(tab){
+case 0:body=f('name','Case name')+'<p>In the starting example, the club has a $25,000 season budget and a $3,000 sponsor expected on day 21. The board must decide whether to book the facility by day 14.</p><p>The sample splits the other $12,000 into one hypothetical grant. Donor counts and governance checks are separate practice assumptions. Last season’s participation figures come from the case guide.</p><p>Start in Grants & requests. Then compare 100 and 60 places in Finance, review governance and outcomes, and write a board memo in Portfolio.</p>';break;
+case 1:body=grid(f('prior','Prior period donors'),f('repeat','Of those, gave again'),f('fresh','First-time donors this period'),f('gifts','Proposed additional gifts'),f('ask','Average proposed gift ($)'))+'<p>Use distinct donors in comparable periods. Proposed gifts are a target and never count as receipts.</p>';break;
+case 2:body='<p>Track each request once. Mark Received only after payment. Record restrictions in Finance. Deadlines are planning notes.</p>'+d.requests.map((r,i)=>'<article>'+grid(f('title','Opportunity',r,i),f('type','Type',r,i,['Grant','Sponsorship','Gift']),f('amount','Amount ($)',r,i),f('stage','Status',r,i,['Open','Pledged','Received','Declined']),f('due','Next date',r,i),f('owner','Owner',r,i),f('action','Next action or report',r,i))+'<button data-remove="'+i+'">Remove request</button></article>').join('')+'<button id=add>Add request</button>';break;
+case 3:body=grid(f('cash','Receipts outside request list ($)'),f('other','Receipts unavailable for program ($)'),f('fixed','Fixed costs ($)'),f('unit','Cost per place ($)'),f('seats','Planned places'))+'<p>Program cost = fixed costs + cost per place × planned places. This view covers one season only.</p>';break;
+case 4:body=checks.map((c,i)=>'<p><label><input type=checkbox data-check="'+i+'" '+(d.board[i]?'checked':'')+'>'+c+'</label></p>').join('')+f('evidence','Evidence and unresolved questions');break;
+case 5:body=f('goal','Objective')+grid(f('owner','Accountable owner'),f('due','Review date'))+f('measure','Milestone and success measure')+f('fallback','Fallback if the milestone is missed');break;
+case 6:body=grid(f('enrolled','Last season enrolled'),f('first','Attended first session'),f('completed','Completed at least 6 of 8 sessions'))+'<p>Both rates use all enrollees. They describe participation. They cannot establish why people missed sessions or whether the program caused a change.</p>';break;
+case 7:body=f('memo','Board memo · State the vote, trade-off and message to families')+f('reflection','What evidence would change your recommendation?')+'<button class=primary id=export>Export Markdown brief</button><pre id=preview></pre>'}
+$('panel').innerHTML='<h2>'+titles[tab]+'</h2>'+body+'<aside id=result></aside>';
+$('coach').textContent='Practice · '+prompts[tab];update()}
+function update(){
+let {gross,cash,cost,gap,pending,errors,sum}=calc(),m=x=>money(x/100),score=d.board.filter(Boolean).length;
+$('warning').textContent=errors.join(' ');
+$('metrics').innerHTML=errors.length?'':cards([['Available cash',m(cash)],['Program cost',m(cost)],['Cash gap',m(gap)],['Open + pledged',m(pending)]]);
+if($('export'))$('export').disabled=!!errors.length;
+if(errors.length){$('result').textContent='Correct the inputs to resume calculations.';if($('preview'))$('preview').textContent='';return}
+let verdict=gap?'Wait before guaranteeing '+d.seats+' places.':'Cash covers '+d.seats+' places. Review board approval before booking.';
+let forecast='Gap if all pending funds arrive and are usable: '+m(Math.max(0,gap-pending));
+let retention='Donor retention: '+pct(d.repeat,d.prior)+' · Lapsed: '+(d.prior-d.repeat)+' · First-time: '+d.fresh;
+let impact='First session: '+pct(d.first,d.enrolled)+' · Completion: '+pct(d.completed,d.enrolled);
+$('result').textContent=[verdict+' '+forecast,retention+' · Proposed gifts: '+money(d.gifts*d.ask)+' · Remaining cash gap if those gifts alone arrive: '+m(Math.max(0,gap-d.gifts*cents(d.ask))),'Open: '+m(sum('Open'))+' · Pledged: '+m(sum('Pledged'))+' · Received from requests: '+m(sum('Received')), 'Total receipts: '+m(gross)+' · Surplus available: '+m(Math.max(0,cash-cost))+' · '+forecast,score+' of 4 checks documented. This is a practice checklist.','Review the milestone against the available cash. '+verdict,impact,verdict][tab];
+if(tab===7)$('preview').textContent=['# '+d.name,'Fictional consulting exercise · '+new Date().toISOString().slice(0,10),'## Decision',d.memo||'[Draft recommendation needed]',verdict,'## Financial evidence','Places: '+d.seats+' · Fixed: '+money(d.fixed)+' · Per place: '+money(d.unit),'Cost: '+m(cost)+' · Receipts: '+m(gross)+' · Unavailable: '+money(d.other)+' · Available: '+m(cash)+' · Gap: '+m(gap),forecast,'## Funding requests',...d.requests.map(r=>'- '+[r.type,r.title,money(r.amount),r.stage,r.owner,r.due,r.action].join(' / ')),'## Development',retention+' ('+d.repeat+' returning of '+d.prior+')','Additional gift target: '+d.gifts+' × '+money(d.ask)+' = '+money(d.gifts*d.ask),'## Last season',impact+' ('+d.first+' first session, '+d.completed+' completed, '+d.enrolled+' enrolled)','## Governance',...checks.map((c,i)=>'- ['+(d.board[i]?'x':' ')+'] '+c),d.evidence,'## Action plan',d.goal,d.owner+' · '+d.due+' · '+d.measure,'Fallback: '+d.fallback,'## Reconsider if',d.reflection].join('\n\n')}
+$('panel').oninput=e=>{let el=e.target,{key,row,check}=el.dataset;if(check!==undefined)d.board[check]=el.checked;else if(key){let obj=row===''?d:d.requests[row];if(el.type==='number'){el.required=true;if(el.validity.valid)obj[key]=Number(el.value)}else obj[key]=el.value} $('status').textContent='Unsaved changes';update()};
+function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+document.onclick=e=>{let {tab:t,remove}=e.target.dataset,id=e.target.id;
+if(id==='open')return $('file').click();
+if(id==='reset'){if(confirm('Replace your work with the practice example?')){d=structuredClone(initial);tab=0;$('status').textContent='Example restored';render()}return}
+if(document.querySelector('#panel input:invalid')){document.querySelector('#panel input:invalid').reportValidity();return;}
+if(id==='save'&&calc().errors.length){$('status').textContent='Correct inputs before saving';return}if(t!==undefined){tab=Number(t);render()}
+if(id==='save'&&!calc().errors.length){download('studio-case.json',JSON.stringify(d,null,2),'application/json');$('status').textContent='Download requested'}
+if(id==='export'&&!calc().errors.length)download('board-brief.md',$('preview').textContent,'text/markdown');
+if(id==='add'||remove!==undefined){if(id==='add')d.requests.push({title:'New request',type:'Grant',amount:0,stage:'Open',due:'',owner:'',action:''});else if(confirm('Remove this request and its funding from the case?'))d.requests.splice(Number(remove),1);else return;$('status').textContent='Unsaved changes';render()}};
+function valid(x,model){return x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===Object.keys(model).length&&Object.keys(model).every(k=>{let v=x[k];if(k==='requests')return Array.isArray(v)&&v.every(r=>valid(r,initial.requests[0]));if(k==='board')return Array.isArray(v)&&v.length===4&&v.every(b=>typeof b==='boolean');if(k==='stage')return ['Open','Pledged','Received','Declined'].includes(v);if(k==='type')return ['Grant','Sponsorship','Gift'].includes(v);return typeof model[k]==='string'?typeof v==='string':typeof v==='number'&&v>=0&&v<=1e7&&(['amount','cash','other','fixed','unit','ask'].includes(k)?cents(v)/100===v:Number.isInteger(v))})}
+$('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;let next=JSON.parse(await file.text());if(!valid(next,initial))throw Error();if(!confirm('Replace this case with the selected file?'))return;d=next;tab=0;render();$('status').textContent='Case opened'}catch{$('status').textContent='Could not open this file. Choose a Studio case JSON.'}finally{e.target.value=''}};
+render()
+</script></html>
