@@ -14,15 +14,58 @@
 <script>
 "use strict";
 const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n),pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'No baseline';
-const initial={name:'Youth club · Fall season',cash:5000,other:0,fixed:10000,unit:150,seats:100,alternative:60,prior:80,repeat:48,fresh:20,ask:250,gifts:20,enrolled:80,first:60,completed:48,board:[false,false,false,false],goal:'Offer free places without committing unfunded costs.',owner:'Program director',due:'Day 12',measure:'Confirm eligible receipts before booking.',fallback:'Delay booking and update families.',memo:'',evidence:'',reflection:'',requests:[{title:'Local sponsor',type:'Sponsorship',amount:3000,stage:'Open',due:'Day 21',owner:'Development lead',action:'Confirm payment date'},{title:'Practice grant A',type:'Grant',amount:12000,stage:'Open',due:'Unconfirmed',owner:'Grants lead',action:'Verify decision timeline'}]};
+const domains=[
+ ['Governance','Do minutes identify who approves spending?','Does the board track decisions through follow-up?','Review recent minutes and the decision log.'],
+ ['Financial sustainability','Has the team reconciled cash and spending limits?','Is there a fallback if the largest payment is late?','Compare the cash schedule with the facility deadline.'],
+ ['Fundraising','Does each open request have an owner and next step?','Are renewal and acknowledgment dates recorded?','Sample the request list and donor follow-up calendar.'],
+ ['Operations','Can staff trace an enrollment from inquiry to first session?','Is there a backup for the person handling registrations?','Walk through one registration and the backup procedure.'],
+ ['Program effectiveness','Are enrollment and completion measured consistently?','Has family feedback informed a program change?','Compare attendance records with feedback and program changes.']
+];
+const ratings=['Unreviewed','Gap','Partial','In place'];
+function blankReview(){
+ return domains.map(()=>({first:'Unreviewed',second:'Unreviewed',notes:'',action:'',owner:'',due:''}))
+}
+function findings(){
+ const areas=d.review.map((r,i)=>{
+  const [name,q1,q2]=domains[i],values=[r.first,r.second];
+  const count=values.filter(v=>v!=='Unreviewed').length;
+  const status=values.includes('Gap')?'Gap':values.includes('Partial')?'Partial':count<2?'Unreviewed':!r.notes.trim()?'Evidence needed':'In place';
+  const missing=['action','owner','due'].filter(k=>!r[k].trim());
+  return {name,status,count,r,q1,q2,missing}
+ });
+ const reviewed=areas.reduce((n,a)=>n+a.count,0);
+ const ranked=areas.sort((a,b)=>['Gap','Partial','Evidence needed','Unreviewed','In place'].indexOf(a.status)-['Gap','Partial','Evidence needed','Unreviewed','In place'].indexOf(b.status));
+ const summary=reviewed+' of 10 questions rated · '+areas.filter(a=>a.status==='Gap').length+' areas with gaps · '+areas.filter(a=>a.status==='In place').length+' areas in place with notes';
+ const next=ranked.filter(a=>a.status!=='In place').map(a=>{
+  const tasks=[];
+  if(a.count<2)tasks.push('finish review');
+  if(!a.r.notes.trim()&&a.count)tasks.push('record evidence');
+  if(['Gap','Partial'].includes(a.status)&&a.missing.length)tasks.push('add '+a.missing.join(', '));
+  return a.name+' — '+a.status+' · '+(tasks.join(' · ')||'follow up with the assigned owner')
+ });
+ const html='<p>'+summary+'</p><progress aria-label="Questions rated" value="'+reviewed+'" max="10"></progress>'+(next.length?'<ol>'+next.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>':'<p>All areas reviewed. Set a date to revisit the evidence.</p>');
+ const md=['## Organizational assessment',summary,...ranked.map(({name,r,status,q1,q2,missing})=>[
+  '### '+name+' — '+status,'- '+q1+' **'+r.first+'**','- '+q2+' **'+r.second+'**',
+  '- Evidence: '+(r.notes.trim()||'Not recorded'),
+  '- Follow-up: '+(r.action.trim()||'None recorded')+' · Owner: '+(r.owner.trim()||'Unassigned')+' · Due: '+(r.due.trim()||'Unscheduled')
+ ].join('\n'))].join('\n\n');
+ return {summary,html,md,ranked}
+}
+function assessment(){
+ return '<p>Use Gap for a missing practice, Partial for an inconsistent one and In place for a consistent practice. Leave unknowns unreviewed. Each area needs two In place ratings and evidence notes to appear as in place. This is a training checklist.</p><aside id="reviewSummary" aria-live="polite"></aside>'+domains.map(([name,q1,q2,hint],i)=>{
+  const f=(key,label,opts)=>field(key,label,d.review[i],'review'+i,opts);
+  return '<article><h3>'+name+'</h3><p>'+hint+'</p>'+grid(f('first',q1,ratings),f('second',q2,ratings))+f('notes','Evidence and unanswered questions')+f('action','Next action')+grid(f('owner','Responsible person or role'),f('due','Follow-up date'))+'</article>'
+ }).join('')
+}
+const initial={review:blankReview(),name:'Youth club · Fall season',cash:5000,other:0,fixed:10000,unit:150,seats:100,alternative:60,prior:80,repeat:48,fresh:20,ask:250,gifts:20,enrolled:80,first:60,completed:48,board:[false,false,false,false],goal:'Offer free places without committing unfunded costs.',owner:'Program director',due:'Day 12',measure:'Confirm eligible receipts before booking.',fallback:'Delay booking and update families.',memo:'',evidence:'',reflection:'',requests:[{title:'Local sponsor',type:'Sponsorship',amount:3000,stage:'Open',due:'Day 21',owner:'Development lead',action:'Confirm payment date'},{title:'Practice grant A',type:'Grant',amount:12000,stage:'Open',due:'Unconfirmed',owner:'Grants lead',action:'Verify decision timeline'}]};
 let d=structuredClone(initial),tab=0;
-const titles=['Overview','Fundraising','Grants & requests','Finance','Board','Strategy','Impact','Portfolio','Compare plans'];
+const titles=['Overview','Fundraising','Grants & requests','Finance','Board','Strategy','Impact','Portfolio','Compare plans','Assessment'];
 const checks=['The board reviewed program cash and restrictions.','A spending approver is named.','The board reviewed equitable access if places are limited.','The next review date and decision are recorded.'];
 const prompts=['The chair wants to promise 100 places Friday. What can you promise today? The facility deadline is day 14.','Draft a renewal message. How many additional gifts would you need if only half your prospects gave?','Change the sponsor from Open to Pledged to Received. Explain exactly when the cash gap changes.','Try 60 places. What costs remain fixed? Test a spending restriction by moving part of receipts into unavailable funds.','Mark only items you can support. Which missing control would change your recommendation?','Name one action the team can take before funding is certain. Give it an owner and a deadline.','What could explain missed sessions? Identify a question to ask families before drawing a conclusion.','Defend your recommendation in three minutes. Save the case to revise it later and export your brief for review.'];
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 function field(k,label,o=d,i='',options=null){
 let val=o[k],attr=' data-key="'+k+'" data-row="'+i+'"';
-return '<label>'+label+(options?'<select'+attr+'>'+options.map(x=>'<option '+(x===val?'selected':'')+'>'+x+'</option>').join('')+'</select>': ['memo','reflection','evidence'].includes(k)?'<textarea'+attr+'>'+esc(val)+'</textarea>':'<input'+attr+' value="'+esc(val)+'" '+(typeof val==='number'?'type=number min=0 max=10000000 step='+(['cash','other','fixed','unit','amount','ask'].includes(k)?'0.01':'1'):'maxlength=200')+'>')+'</label>'}
+return '<label>'+label+(options?'<select'+attr+'>'+options.map(x=>'<option '+(x===val?'selected':'')+'>'+x+'</option>').join('')+'</select>': ['memo','reflection','evidence','notes'].includes(k)?'<textarea'+attr+'>'+esc(val)+'</textarea>':'<input'+attr+' value="'+esc(val)+'" '+(typeof val==='number'?'type=number min=0 max=10000000 step='+(['cash','other','fixed','unit','amount','ask'].includes(k)?'0.01':'1'):'maxlength=200')+'>')+'</label>'}
 const grid=(...items)=>'<div class=grid>'+items.join('')+'</div>',cards=items=>items.map(([label,v])=>'<article>'+label+'<strong>'+esc(v)+'</strong></article>').join('');
 const cents=x=>Math.round(x*100);
 function calc(){
@@ -52,17 +95,19 @@ function comparison({cash,pending}){
  const md=['## Funding scenarios',basis,'| '+headers.join(' | ')+' |','| --- | --- | --- | --- | --- |',...data.map(row=>'| '+row.join(' | ')+' |'),'',note].join('\n');
  return {html,md,data}
 }
+prompts.push('Choose the most urgent gap. What evidence would change your judgment, and who will check it before the board meets?');
 function render(){
 document.querySelector('nav').innerHTML=titles.map((t,i)=>'<button data-tab="'+i+'" aria-current="'+(i===tab)+'">'+t+'</button>').join('');
 let f=field,body='';
 switch(tab){
-case 0:body=f('name','Case name')+'<p>In the starting example, the club has a $25,000 season budget and a $3,000 sponsor expected on day 21. The board must decide whether to book the facility by day 14.</p><p>The sample splits the other $12,000 into one hypothetical grant. Donor counts and governance checks are separate practice assumptions. Last season’s participation figures come from the case guide.</p><p>Start in Grants & requests. Then open Compare plans to weigh 100 against 60 places, review governance and outcomes, and write a board memo in Portfolio.</p>';break;
+case 0:body=f('name','Case name')+'<p>In the starting example, the club has a $25,000 season budget and a $3,000 sponsor expected on day 21. The board must decide whether to book the facility by day 14.</p><p>The sample splits the other $12,000 into one hypothetical grant. Donor counts and governance checks are separate practice assumptions. Last season’s participation figures come from the case guide.</p><p>Start in Grants & requests. Then open Compare plans to weigh 100 against 60 places, complete the Assessment, and write a board memo in Portfolio.</p>';break;
 case 1:body=grid(f('prior','Prior period donors'),f('repeat','Of those, gave again'),f('fresh','First-time donors this period'),f('gifts','Proposed additional gifts'),f('ask','Average proposed gift ($)'))+'<p>Use distinct donors in comparable periods. Proposed gifts are a target and never count as receipts.</p>';break;
 case 2:body='<p>Track each request once. Mark Received only after payment. Record restrictions in Finance. Deadlines are planning notes.</p>'+d.requests.map((r,i)=>'<article>'+grid(f('title','Opportunity',r,i),f('type','Type',r,i,['Grant','Sponsorship','Gift']),f('amount','Amount ($)',r,i),f('stage','Status',r,i,['Open','Pledged','Received','Declined']),f('due','Next date',r,i),f('owner','Owner',r,i),f('action','Next action or report',r,i))+'<button data-remove="'+i+'">Remove request</button></article>').join('')+'<button id=add>Add request</button>';break;
 case 3:body=grid(f('cash','Receipts outside request list ($)'),f('other','Receipts unavailable for program ($)'),f('fixed','Fixed costs ($)'),f('unit','Cost per place ($)'),f('seats','Planned places'))+'<p>Program cost = fixed costs + cost per place × planned places. This view covers one season only.</p>';break;
 case 4:body=checks.map((c,i)=>'<p><label><input type=checkbox data-check="'+i+'" '+(d.board[i]?'checked':'')+'>'+c+'</label></p>').join('')+f('evidence','Evidence and unresolved questions');break;
 case 5:body=f('goal','Objective')+grid(f('owner','Accountable owner'),f('due','Review date'))+f('measure','Milestone and success measure')+f('fallback','Fallback if the milestone is missed');break;
 case 6:body=grid(f('enrolled','Last season enrolled'),f('first','Attended first session'),f('completed','Completed at least 6 of 8 sessions'))+'<p>Both rates use all enrollees. They describe participation. They cannot establish why people missed sessions or whether the program caused a change.</p>';break;
+case 9:body=assessment();break;
 case 8:body=grid(f('seats','Planned places'),f('alternative','Alternative places'),f('fixed','Fixed costs ($)'),f('unit','Cost per place ($)'))+'<div id=comparison aria-live=polite></div><p>Changes also update Finance and the exported board brief. Edit receipts and restrictions in Finance.</p>';break;
 case 7:body=f('memo','Board memo · State the vote, trade-off and message to families')+f('reflection','What evidence would change your recommendation?')+'<button class=primary id=export>Export Markdown brief</button><pre id=preview></pre>'}
 $('panel').innerHTML='<h2>'+titles[tab]+'</h2>'+body+'<aside id=result></aside>';
@@ -72,15 +117,17 @@ let {gross,cash,cost,gap,pending,errors,sum}=calc(),m=x=>money(x/100),score=d.bo
 $('warning').textContent=errors.join(' ');
 $('metrics').innerHTML=errors.length?'':cards([['Available cash',m(cash)],['Program cost',m(cost)],['Cash gap',m(gap)],['Open + pledged',m(pending)]]);
 if($('export'))$('export').disabled=!!errors.length;
+if(tab===9)$('reviewSummary').innerHTML=findings().html;
 if(errors.length){if(tab===8)$('comparison').textContent='';$('result').textContent='Correct the inputs to resume calculations.';if($('preview'))$('preview').textContent='';return}
 let verdict=gap?'Wait before guaranteeing '+d.seats+' places.':'Cash covers '+d.seats+' places. Review board approval before booking.';
 let forecast='Gap if all pending funds arrive and are usable: '+m(Math.max(0,gap-pending));
 let retention='Donor retention: '+pct(d.repeat,d.prior)+' · Lapsed: '+(d.prior-d.repeat)+' · First-time: '+d.fresh;
 let impact='First session: '+pct(d.first,d.enrolled)+' · Completion: '+pct(d.completed,d.enrolled);
 $('result').textContent=[verdict+' '+forecast,retention+' · Proposed gifts: '+money(d.gifts*d.ask)+' · Remaining cash gap if those gifts alone arrive: '+m(Math.max(0,gap-d.gifts*cents(d.ask))),'Open: '+m(sum('Open'))+' · Pledged: '+m(sum('Pledged'))+' · Received from requests: '+m(sum('Received')), 'Total receipts: '+m(gross)+' · Surplus available: '+m(Math.max(0,cash-cost))+' · '+forecast,score+' of 4 checks documented. This is a practice checklist.','Review the milestone against the available cash. '+verdict,impact,verdict][tab];
+if(tab===9)$('result').textContent='Open Portfolio to review the findings in your board brief.';
 if(tab===8){$('comparison').innerHTML=comparison({cash,pending}).html;$('result').textContent=verdict}
-if(tab===7)$('preview').textContent=['# '+d.name,'Fictional consulting exercise · '+new Date().toISOString().slice(0,10),'## Decision',d.memo||'[Draft recommendation needed]',verdict,'## Financial evidence','Places: '+d.seats+' · Fixed: '+money(d.fixed)+' · Per place: '+money(d.unit),'Cost: '+m(cost)+' · Receipts: '+m(gross)+' · Unavailable: '+money(d.other)+' · Available: '+m(cash)+' · Gap: '+m(gap),forecast,comparison({cash,pending}).md,'## Funding requests',...d.requests.map(r=>'- '+[r.type,r.title,money(r.amount),r.stage,r.owner,r.due,r.action].join(' / ')),'## Development',retention+' ('+d.repeat+' returning of '+d.prior+')','Additional gift target: '+d.gifts+' × '+money(d.ask)+' = '+money(d.gifts*d.ask),'## Last season',impact+' ('+d.first+' first session, '+d.completed+' completed, '+d.enrolled+' enrolled)','## Governance',...checks.map((c,i)=>'- ['+(d.board[i]?'x':' ')+'] '+c),d.evidence,'## Action plan',d.goal,d.owner+' · '+d.due+' · '+d.measure,'Fallback: '+d.fallback,'## Reconsider if',d.reflection].join('\n\n')}
-$('panel').oninput=e=>{let el=e.target,{key,row,check}=el.dataset;if(check!==undefined)d.board[check]=el.checked;else if(key){let obj=row===''?d:d.requests[row];if(el.type==='number'){el.required=true;if(el.validity.valid)obj[key]=Number(el.value)}else obj[key]=el.value} $('status').textContent='Unsaved changes';update()};
+if(tab===7)$('preview').textContent=['# '+d.name,'Fictional consulting exercise · '+new Date().toISOString().slice(0,10),'## Decision',d.memo||'[Draft recommendation needed]',verdict,'## Financial evidence','Places: '+d.seats+' · Fixed: '+money(d.fixed)+' · Per place: '+money(d.unit),'Cost: '+m(cost)+' · Receipts: '+m(gross)+' · Unavailable: '+money(d.other)+' · Available: '+m(cash)+' · Gap: '+m(gap),forecast,comparison({cash,pending}).md,'## Funding requests',...d.requests.map(r=>'- '+[r.type,r.title,money(r.amount),r.stage,r.owner,r.due,r.action].join(' / ')),'## Development',retention+' ('+d.repeat+' returning of '+d.prior+')','Additional gift target: '+d.gifts+' × '+money(d.ask)+' = '+money(d.gifts*d.ask),'## Last season',impact+' ('+d.first+' first session, '+d.completed+' completed, '+d.enrolled+' enrolled)','## Governance',...checks.map((c,i)=>'- ['+(d.board[i]?'x':' ')+'] '+c),d.evidence,findings().md,'## Action plan',d.goal,d.owner+' · '+d.due+' · '+d.measure,'Fallback: '+d.fallback,'## Reconsider if',d.reflection].join('\n\n')}
+$('panel').oninput=e=>{let el=e.target,{key,row,check}=el.dataset;if(check!==undefined)d.board[check]=el.checked;else if(key){let obj=row===''?d:row.startsWith('review')?d.review[Number(row.slice(6))]:d.requests[row];if(el.type==='number'){el.required=true;if(el.validity.valid)obj[key]=Number(el.value)}else obj[key]=el.value} $('status').textContent='Unsaved changes';update()};
 function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 document.onclick=e=>{let {tab:t,remove}=e.target.dataset,id=e.target.id;
 if(id==='open')return $('file').click();
@@ -90,7 +137,7 @@ if(id==='save'&&calc().errors.length){$('status').textContent='Correct inputs be
 if(id==='save'&&!calc().errors.length){download('studio-case.json',JSON.stringify(d,null,2),'application/json');$('status').textContent='Download requested'}
 if(id==='export'&&!calc().errors.length)download('board-brief.md',$('preview').textContent,'text/markdown');
 if(id==='add'||remove!==undefined){if(id==='add')d.requests.push({title:'New request',type:'Grant',amount:0,stage:'Open',due:'',owner:'',action:''});else if(confirm('Remove this request and its funding from the case?'))d.requests.splice(Number(remove),1);else return;$('status').textContent='Unsaved changes';render()}};
-function valid(x,model){return x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===Object.keys(model).length&&Object.keys(model).every(k=>{let v=x[k];if(k==='requests')return Array.isArray(v)&&v.every(r=>valid(r,initial.requests[0]));if(k==='board')return Array.isArray(v)&&v.length===4&&v.every(b=>typeof b==='boolean');if(k==='stage')return ['Open','Pledged','Received','Declined'].includes(v);if(k==='type')return ['Grant','Sponsorship','Gift'].includes(v);return typeof model[k]==='string'?typeof v==='string':typeof v==='number'&&v>=0&&v<=1e7&&(['amount','cash','other','fixed','unit','ask'].includes(k)?cents(v)/100===v:Number.isInteger(v))})}
-$('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;let next=JSON.parse(await file.text());if(next && next.alternative===undefined)next.alternative=60;if(!valid(next,initial))throw Error();if(!confirm('Replace this case with the selected file?'))return;d=next;tab=0;render();$('status').textContent='Case opened'}catch{$('status').textContent='Could not open this file. Choose a Studio case JSON.'}finally{e.target.value=''}};
+function valid(x,model){return x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===Object.keys(model).length&&Object.keys(model).every(k=>{let v=x[k];if(k==='review')return Array.isArray(v)&&v.length===domains.length&&v.every(item=>valid(item,initial.review[0])&&ratings.includes(item.first)&&ratings.includes(item.second));if(k==='requests')return Array.isArray(v)&&v.every(r=>valid(r,initial.requests[0]));if(k==='board')return Array.isArray(v)&&v.length===4&&v.every(b=>typeof b==='boolean');if(k==='stage')return ['Open','Pledged','Received','Declined'].includes(v);if(k==='type')return ['Grant','Sponsorship','Gift'].includes(v);return typeof model[k]==='string'?typeof v==='string':typeof v==='number'&&v>=0&&v<=1e7&&(['amount','cash','other','fixed','unit','ask'].includes(k)?cents(v)/100===v:Number.isInteger(v))})}
+$('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;let next=JSON.parse(await file.text());if(next && next.alternative===undefined)next.alternative=60;if(next&&next.review===undefined)next.review=blankReview();if(!valid(next,initial))throw Error();if(!confirm('Replace this case with the selected file?'))return;d=next;tab=0;render();$('status').textContent='Case opened'}catch{$('status').textContent='Could not open this file. Choose a Studio case JSON.'}finally{e.target.value=''}};
 render()
 </script></html>
