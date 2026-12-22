@@ -4,6 +4,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#143831;font:16px/1.5 system-ui}header{background:#103d36;color:white;padding:26px 5%}main,header div{max-width:1120px;margin:auto}main{padding:22px}h1,h2,p{margin:0 0 12px}h1{font:clamp(30px,5vw,46px) Georgia}h2{font:29px Georgia}small,label{font-size:14px}button,.open{font:inherit;cursor:pointer;border:1px solid #bccdc4;background:white;color:#14473f;border-radius:8px;padding:9px 13px}button:hover,.open:hover{background:#def2dd}button[aria-current=true],.primary{background:#bced96;color:#143831;border-color:#bced96}nav,.flex{display:flex;gap:7px;flex-wrap:wrap;align-items:center}nav{margin:22px 0}section,article{background:white;border:1px solid #d8dfd8;padding:21px;border-radius:14px;margin-bottom:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px}article{margin:0;padding:16px}strong{display:block;font-size:26px;overflow-wrap:anywhere}input,select,textarea{font:inherit;color:inherit;background:#fafbf8;padding:9px;width:100%;border:1px solid #b8c9bf;border-radius:6px;margin:4px 0 10px}textarea{min-height:105px}input[type=checkbox]{width:auto;margin-right:10px}aside{background:#e4efea;padding:16px;border-left:4px solid #267e65;margin:14px 0}#warning{color:#872c16;background:#ffeddf}#warning:empty{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 system-ui}progress{width:100%;accent-color:#16725d}footer{margin:24px 0}#status{color:#ceffa9}button:focus-visible,input:focus-visible{outline:3px solid #de943f}
 .scroll{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:15px}caption{text-align:left;margin:6px 0;font-weight:600}th,td{padding:12px;text-align:left;border-bottom:1px solid #ceddd6}thead{background:#103d36;color:white}tbody tr:first-child{background:#edf7e6}td{font-variant-numeric:tabular-nums}#comparison{min-width:0}article{overflow-wrap:anywhere}
+details{border:1px solid #cfdfd6;border-radius:10px;padding:14px;margin:12px 0}summary{cursor:pointer;color:#165c4c;font-weight:650;overflow-wrap:anywhere}details[open] summary{margin-bottom:14px}details article{margin:9px 0}details article b{display:block;margin-bottom:6px}.grid>label{min-width:0}
 </style>
 <header><div><small>DONOR CHECK &nbsp; / &nbsp; CONSULTING STUDIO</small><h1>From evidence to a board decision</h1>
 <p>Fictional youth club exercise · Work stays in this tab until you save. Use fictional data only.</p>
@@ -57,7 +58,84 @@ function assessment(){
   return '<article><h3>'+name+'</h3><p>'+hint+'</p>'+grid(f('first',q1,ratings),f('second',q2,ratings))+f('notes','Evidence and unanswered questions')+f('action','Next action')+grid(f('owner','Responsible person or role'),f('due','Follow-up date'))+'</article>'
  }).join('')
 }
-const initial={review:blankReview(),name:'Youth club · Fall season',cash:5000,other:0,fixed:10000,unit:150,seats:100,alternative:60,prior:80,repeat:48,fresh:20,ask:250,gifts:20,enrolled:80,first:60,completed:48,board:[false,false,false,false],goal:'Offer free places without committing unfunded costs.',owner:'Program director',due:'Day 12',measure:'Confirm eligible receipts before booking.',fallback:'Delay booking and update families.',memo:'',evidence:'',reflection:'',requests:[{title:'Local sponsor',type:'Sponsorship',amount:3000,stage:'Open',due:'Day 21',owner:'Development lead',action:'Confirm payment date'},{title:'Practice grant A',type:'Grant',amount:12000,stage:'Open',due:'Unconfirmed',owner:'Grants lead',action:'Verify decision timeline'}]};
+const swot=['Strengths','Weaknesses','Opportunities','Threats'];
+const years=['Year 1','Year 2','Year 3'], directions=['At least','At most'], states=['Planned','In progress','Blocked','Done'];
+const goals=[1,2,3],quarters=Array.from({length:12},(_,i)=>i+1);
+const quarterLabel=q=>'Year '+Math.ceil(q/4)+' · Q'+((q-1)%4+1);
+function makePlan(sample=false){
+ const p={period:'Year 1',start:'',choice:''};
+ for(const key of swot)p[key]='';
+ for(const i of goals){
+  for(const k of ['aim','lead','metric','source','base','actual','y1','y2','y3'])p[k+i]='';
+  p['direction'+i]=directions[0];
+ }
+ for(const q of quarters){
+  p['task'+q]='';p['who'+q]='';p['state'+q]=states[0];p['link'+q]='Goal 1';
+ }
+ if(sample)Object.assign(p,{
+  start:'Next season',Strengths:'48 of 80 enrollees completed at least six sessions.',
+  Weaknesses:'The club has no reserve for this season.',
+  Opportunities:'A sponsor could support a smaller season.',
+  Threats:'The expected sponsor payment falls after the facility deadline.',
+  choice:'Seek an extension before promising places. Test a smaller season if funding remains uncertain.',
+  aim1:'Improve program completion',lead1:'Program director',metric1:'Enrollees completing six sessions (%)',source1:'Attendance register · end of season',base1:'60',y11:'65',y21:'70',y31:'75',
+  aim2:'Retain more donors',lead2:'Development lead',metric2:'Prior donors who give again (%)',source2:'Annual giving records',base2:'60',y12:'62',y22:'66',y32:'70',
+  task1:'Ask families about attendance barriers',who1:'Program director',
+  task2:'Test one change to session scheduling',who2:'Coach',
+  task3:'Review renewal responses',who3:'Development lead',link3:'Goal 2',
+  task4:'Report completion and revise the next season plan',who4:'Program director'
+ });
+ return p
+}
+function validPlan(p){
+ return valid(p,initial.plan)&&years.includes(p.period)&&goals.every(i=>directions.includes(p['direction'+i]))&&quarters.every(q=>states.includes(p['state'+q])&&goals.some(i=>p['link'+q]==='Goal '+i))
+}
+function indicator(i){
+ const p=d.plan,year=years.indexOf(p.period)+1;
+ const vals=['base','actual','y1','y2','y3'].map(k=>p[k+i].trim());
+ if(vals.some(v=>v&&!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(v)))return 'Use numbers only. Put units in the indicator name.';
+ if(!p['aim'+i].trim()||!p['metric'+i].trim())return 'Define the goal and indicator';
+ if(!vals[year+1])return 'Set a target for '+p.period;
+ if(!vals[1])return 'Awaiting a measurement';
+ const actual=Number(vals[1]),target=Number(vals[year+1]);
+ const met=p['direction'+i]==='At least'?actual>=target:actual<=target;
+ return met?'Target met':'Gap to target · '+Number(Math.abs(target-actual).toPrecision(10))
+}
+function strategy(){
+ const p=d.plan,f=(k,l,opts)=>field(k,l,p,'plan',opts);
+ const focus=findings().ranked.find(a=>a.status!=='In place');
+ return '<h3>SWOT analysis</h3><p>Strengths and weaknesses are internal. Opportunities and threats come from outside. '+(focus?'Check the assessment for '+esc(focus.name)+' ('+esc(focus.status)+').':'Revisit the evidence at your next review.')+'</p>'+
+ grid(...swot.map(k=>f(k,k)))+f('choice','What decision follows from the analysis?')+
+ '<h3>Three-year goals</h3><p>Use one measurable outcome per goal. Enter numbers without units or commas. The latest measurement is compared with the selected year’s target. Changing the year keeps the same measurement.</p>'+
+ grid(f('start','Plan start'),f('period','Compare against',years))+
+ goals.map(i=>'<details '+(i===1?'open':'')+'><summary>Goal '+i+' · <span id="goalLabel'+i+'"></span></summary>'+
+ grid(f('aim'+i,'Three-year outcome'),f('lead'+i,'Accountable owner'))+
+ grid(f('metric'+i,'Indicator and unit'),f('source'+i,'Source and review frequency'),f('direction'+i,'Target rule',directions))+
+ grid(f('base'+i,'Baseline'),...years.map((y,j)=>f('y'+(j+1)+i,y+' target')),f('actual'+i,'Latest measurement'))+
+ '<aside id="indicator'+i+'" aria-live="polite"></aside></details>').join('')+
+ '<h3>Quarterly milestones</h3><p id="quarterSummary"></p>'+
+ years.map((year,j)=>'<details '+(j===0?'open':'')+'><summary>'+year+'</summary>'+quarters.slice(j*4,j*4+4).map(q=>'<article><b>'+quarterLabel(q)+'</b>'+f('task'+q,'Milestone')+grid(f('link'+q,'Supports',goals.map(i=>'Goal '+i)),f('who'+q,'Owner'),f('state'+q,'Status',states))+'</article>').join('')+'</details>').join('')
+}
+function milestoneSummary(){
+ const qs=quarters.filter(q=>d.plan['task'+q].trim());
+ const count=s=>qs.filter(q=>d.plan['state'+q]===s).length;
+ return qs.length+' of 12 quarters planned · '+count('Done')+' completed · '+count('Blocked')+' blocked'
+}
+function planBrief(){
+ const p=d.plan;
+ const lines=['## Three-year strategy','Start: '+(p.start||'Unscheduled')+' · Target period: '+p.period,'### SWOT analysis',...swot.map(k=>'- '+k+': '+(p[k]||'Unreviewed')),'Decision: '+(p.choice||'Pending')];
+ for(const i of goals){
+  if(!['aim','lead','metric','source','base','actual','y1','y2','y3'].some(k=>p[k+i].trim()))continue;
+  lines.push('### Goal '+i+' · '+(p['aim'+i]||'Unnamed'), 'Owner: '+(p['lead'+i]||'Unassigned'),
+  'Indicator: '+(p['metric'+i]||'Pending')+' · '+(p['source'+i]||'Source needed'),
+  'Baseline: '+(p['base'+i]||'—')+' · '+p['direction'+i]+' · '+years.map((y,j)=>y+' '+(p['y'+(j+1)+i]||'—')).join(' · '),
+  'Latest: '+(p['actual'+i]||'—')+' · '+indicator(i));
+ }
+ lines.push('### Quarterly milestones',milestoneSummary());
+ for(const q of quarters)if(p['task'+q].trim())lines.push('- '+[quarterLabel(q),p['link'+q],p['task'+q],p['who'+q]||'Unassigned',p['state'+q]].join(' / '));
+ return lines.join('\n\n')
+}
+const initial={plan:makePlan(true),review:blankReview(),name:'Youth club · Fall season',cash:5000,other:0,fixed:10000,unit:150,seats:100,alternative:60,prior:80,repeat:48,fresh:20,ask:250,gifts:20,enrolled:80,first:60,completed:48,board:[false,false,false,false],goal:'Offer free places without committing unfunded costs.',owner:'Program director',due:'Day 12',measure:'Confirm eligible receipts before booking.',fallback:'Delay booking and update families.',memo:'',evidence:'',reflection:'',requests:[{title:'Local sponsor',type:'Sponsorship',amount:3000,stage:'Open',due:'Day 21',owner:'Development lead',action:'Confirm payment date'},{title:'Practice grant A',type:'Grant',amount:12000,stage:'Open',due:'Unconfirmed',owner:'Grants lead',action:'Verify decision timeline'}]};
 let d=structuredClone(initial),tab=0;
 const titles=['Overview','Fundraising','Grants & requests','Finance','Board','Strategy','Impact','Portfolio','Compare plans','Assessment'];
 const checks=['The board reviewed program cash and restrictions.','A spending approver is named.','The board reviewed equitable access if places are limited.','The next review date and decision are recorded.'];
@@ -65,7 +143,7 @@ const prompts=['The chair wants to promise 100 places Friday. What can you promi
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 function field(k,label,o=d,i='',options=null){
 let val=o[k],attr=' data-key="'+k+'" data-row="'+i+'"';
-return '<label>'+label+(options?'<select'+attr+'>'+options.map(x=>'<option '+(x===val?'selected':'')+'>'+x+'</option>').join('')+'</select>': ['memo','reflection','evidence','notes'].includes(k)?'<textarea'+attr+'>'+esc(val)+'</textarea>':'<input'+attr+' value="'+esc(val)+'" '+(typeof val==='number'?'type=number min=0 max=10000000 step='+(['cash','other','fixed','unit','amount','ask'].includes(k)?'0.01':'1'):'maxlength=200')+'>')+'</label>'}
+return '<label>'+label+(options?'<select'+attr+'>'+options.map(x=>'<option '+(x===val?'selected':'')+'>'+x+'</option>').join('')+'</select>': ['memo','reflection','evidence','notes','choice',...swot].includes(k)?'<textarea'+attr+'>'+esc(val)+'</textarea>':'<input'+attr+' value="'+esc(val)+'" '+(typeof val==='number'?'type=number min=0 max=10000000 step='+(['cash','other','fixed','unit','amount','ask'].includes(k)?'0.01':'1'):'maxlength=200')+'>')+'</label>'}
 const grid=(...items)=>'<div class=grid>'+items.join('')+'</div>',cards=items=>items.map(([label,v])=>'<article>'+label+'<strong>'+esc(v)+'</strong></article>').join('');
 const cents=x=>Math.round(x*100);
 function calc(){
@@ -105,7 +183,7 @@ case 1:body=grid(f('prior','Prior period donors'),f('repeat','Of those, gave aga
 case 2:body='<p>Track each request once. Mark Received only after payment. Record restrictions in Finance. Deadlines are planning notes.</p>'+d.requests.map((r,i)=>'<article>'+grid(f('title','Opportunity',r,i),f('type','Type',r,i,['Grant','Sponsorship','Gift']),f('amount','Amount ($)',r,i),f('stage','Status',r,i,['Open','Pledged','Received','Declined']),f('due','Next date',r,i),f('owner','Owner',r,i),f('action','Next action or report',r,i))+'<button data-remove="'+i+'">Remove request</button></article>').join('')+'<button id=add>Add request</button>';break;
 case 3:body=grid(f('cash','Receipts outside request list ($)'),f('other','Receipts unavailable for program ($)'),f('fixed','Fixed costs ($)'),f('unit','Cost per place ($)'),f('seats','Planned places'))+'<p>Program cost = fixed costs + cost per place × planned places. This view covers one season only.</p>';break;
 case 4:body=checks.map((c,i)=>'<p><label><input type=checkbox data-check="'+i+'" '+(d.board[i]?'checked':'')+'>'+c+'</label></p>').join('')+f('evidence','Evidence and unresolved questions');break;
-case 5:body=f('goal','Objective')+grid(f('owner','Accountable owner'),f('due','Review date'))+f('measure','Milestone and success measure')+f('fallback','Fallback if the milestone is missed');break;
+case 5:body='<h3>Immediate decision</h3>'+f('goal','Objective')+grid(f('owner','Accountable owner'),f('due','Review date'))+f('measure','Milestone and success measure')+f('fallback','Fallback if the milestone is missed')+strategy();break;
 case 6:body=grid(f('enrolled','Last season enrolled'),f('first','Attended first session'),f('completed','Completed at least 6 of 8 sessions'))+'<p>Both rates use all enrollees. They describe participation. They cannot establish why people missed sessions or whether the program caused a change.</p>';break;
 case 9:body=assessment();break;
 case 8:body=grid(f('seats','Planned places'),f('alternative','Alternative places'),f('fixed','Fixed costs ($)'),f('unit','Cost per place ($)'))+'<div id=comparison aria-live=polite></div><p>Changes also update Finance and the exported board brief. Edit receipts and restrictions in Finance.</p>';break;
@@ -117,6 +195,13 @@ let {gross,cash,cost,gap,pending,errors,sum}=calc(),m=x=>money(x/100),score=d.bo
 $('warning').textContent=errors.join(' ');
 $('metrics').innerHTML=errors.length?'':cards([['Available cash',m(cash)],['Program cost',m(cost)],['Cash gap',m(gap)],['Open + pledged',m(pending)]]);
 if($('export'))$('export').disabled=!!errors.length;
+if(tab===5){
+ for(const i of goals){
+  $('goalLabel'+i).textContent=d.plan['aim'+i]||'Set an outcome';
+  $('indicator'+i).textContent=indicator(i)
+ }
+ $('quarterSummary').textContent=milestoneSummary()
+}
 if(tab===9)$('reviewSummary').innerHTML=findings().html;
 if(errors.length){if(tab===8)$('comparison').textContent='';$('result').textContent='Correct the inputs to resume calculations.';if($('preview'))$('preview').textContent='';return}
 let verdict=gap?'Wait before guaranteeing '+d.seats+' places.':'Cash covers '+d.seats+' places. Review board approval before booking.';
@@ -126,8 +211,8 @@ let impact='First session: '+pct(d.first,d.enrolled)+' · Completion: '+pct(d.co
 $('result').textContent=[verdict+' '+forecast,retention+' · Proposed gifts: '+money(d.gifts*d.ask)+' · Remaining cash gap if those gifts alone arrive: '+m(Math.max(0,gap-d.gifts*cents(d.ask))),'Open: '+m(sum('Open'))+' · Pledged: '+m(sum('Pledged'))+' · Received from requests: '+m(sum('Received')), 'Total receipts: '+m(gross)+' · Surplus available: '+m(Math.max(0,cash-cost))+' · '+forecast,score+' of 4 checks documented. This is a practice checklist.','Review the milestone against the available cash. '+verdict,impact,verdict][tab];
 if(tab===9)$('result').textContent='Open Portfolio to review the findings in your board brief.';
 if(tab===8){$('comparison').innerHTML=comparison({cash,pending}).html;$('result').textContent=verdict}
-if(tab===7)$('preview').textContent=['# '+d.name,'Fictional consulting exercise · '+new Date().toISOString().slice(0,10),'## Decision',d.memo||'[Draft recommendation needed]',verdict,'## Financial evidence','Places: '+d.seats+' · Fixed: '+money(d.fixed)+' · Per place: '+money(d.unit),'Cost: '+m(cost)+' · Receipts: '+m(gross)+' · Unavailable: '+money(d.other)+' · Available: '+m(cash)+' · Gap: '+m(gap),forecast,comparison({cash,pending}).md,'## Funding requests',...d.requests.map(r=>'- '+[r.type,r.title,money(r.amount),r.stage,r.owner,r.due,r.action].join(' / ')),'## Development',retention+' ('+d.repeat+' returning of '+d.prior+')','Additional gift target: '+d.gifts+' × '+money(d.ask)+' = '+money(d.gifts*d.ask),'## Last season',impact+' ('+d.first+' first session, '+d.completed+' completed, '+d.enrolled+' enrolled)','## Governance',...checks.map((c,i)=>'- ['+(d.board[i]?'x':' ')+'] '+c),d.evidence,findings().md,'## Action plan',d.goal,d.owner+' · '+d.due+' · '+d.measure,'Fallback: '+d.fallback,'## Reconsider if',d.reflection].join('\n\n')}
-$('panel').oninput=e=>{let el=e.target,{key,row,check}=el.dataset;if(check!==undefined)d.board[check]=el.checked;else if(key){let obj=row===''?d:row.startsWith('review')?d.review[Number(row.slice(6))]:d.requests[row];if(el.type==='number'){el.required=true;if(el.validity.valid)obj[key]=Number(el.value)}else obj[key]=el.value} $('status').textContent='Unsaved changes';update()};
+if(tab===7)$('preview').textContent=['# '+d.name,'Fictional consulting exercise · '+new Date().toISOString().slice(0,10),'## Decision',d.memo||'[Draft recommendation needed]',verdict,'## Financial evidence','Places: '+d.seats+' · Fixed: '+money(d.fixed)+' · Per place: '+money(d.unit),'Cost: '+m(cost)+' · Receipts: '+m(gross)+' · Unavailable: '+money(d.other)+' · Available: '+m(cash)+' · Gap: '+m(gap),forecast,comparison({cash,pending}).md,'## Funding requests',...d.requests.map(r=>'- '+[r.type,r.title,money(r.amount),r.stage,r.owner,r.due,r.action].join(' / ')),'## Development',retention+' ('+d.repeat+' returning of '+d.prior+')','Additional gift target: '+d.gifts+' × '+money(d.ask)+' = '+money(d.gifts*d.ask),'## Last season',impact+' ('+d.first+' first session, '+d.completed+' completed, '+d.enrolled+' enrolled)','## Governance',...checks.map((c,i)=>'- ['+(d.board[i]?'x':' ')+'] '+c),d.evidence,findings().md,'## Action plan',d.goal,d.owner+' · '+d.due+' · '+d.measure,'Fallback: '+d.fallback,planBrief(),'## Reconsider if',d.reflection].join('\n\n')}
+$('panel').oninput=e=>{let el=e.target,{key,row,check}=el.dataset;if(check!==undefined)d.board[check]=el.checked;else if(key){let obj=row===''?d:row==='plan'?d.plan:row.startsWith('review')?d.review[Number(row.slice(6))]:d.requests[row];if(el.type==='number'){el.required=true;if(el.validity.valid)obj[key]=Number(el.value)}else obj[key]=el.value} $('status').textContent='Unsaved changes';update()};
 function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 document.onclick=e=>{let {tab:t,remove}=e.target.dataset,id=e.target.id;
 if(id==='open')return $('file').click();
@@ -137,7 +222,7 @@ if(id==='save'&&calc().errors.length){$('status').textContent='Correct inputs be
 if(id==='save'&&!calc().errors.length){download('studio-case.json',JSON.stringify(d,null,2),'application/json');$('status').textContent='Download requested'}
 if(id==='export'&&!calc().errors.length)download('board-brief.md',$('preview').textContent,'text/markdown');
 if(id==='add'||remove!==undefined){if(id==='add')d.requests.push({title:'New request',type:'Grant',amount:0,stage:'Open',due:'',owner:'',action:''});else if(confirm('Remove this request and its funding from the case?'))d.requests.splice(Number(remove),1);else return;$('status').textContent='Unsaved changes';render()}};
-function valid(x,model){return x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===Object.keys(model).length&&Object.keys(model).every(k=>{let v=x[k];if(k==='review')return Array.isArray(v)&&v.length===domains.length&&v.every(item=>valid(item,initial.review[0])&&ratings.includes(item.first)&&ratings.includes(item.second));if(k==='requests')return Array.isArray(v)&&v.every(r=>valid(r,initial.requests[0]));if(k==='board')return Array.isArray(v)&&v.length===4&&v.every(b=>typeof b==='boolean');if(k==='stage')return ['Open','Pledged','Received','Declined'].includes(v);if(k==='type')return ['Grant','Sponsorship','Gift'].includes(v);return typeof model[k]==='string'?typeof v==='string':typeof v==='number'&&v>=0&&v<=1e7&&(['amount','cash','other','fixed','unit','ask'].includes(k)?cents(v)/100===v:Number.isInteger(v))})}
-$('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;let next=JSON.parse(await file.text());if(next && next.alternative===undefined)next.alternative=60;if(next&&next.review===undefined)next.review=blankReview();if(!valid(next,initial))throw Error();if(!confirm('Replace this case with the selected file?'))return;d=next;tab=0;render();$('status').textContent='Case opened'}catch{$('status').textContent='Could not open this file. Choose a Studio case JSON.'}finally{e.target.value=''}};
+function valid(x,model){return x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===Object.keys(model).length&&Object.keys(model).every(k=>{let v=x[k];if(k==='plan')return validPlan(v);if(k==='review')return Array.isArray(v)&&v.length===domains.length&&v.every(item=>valid(item,initial.review[0])&&ratings.includes(item.first)&&ratings.includes(item.second));if(k==='requests')return Array.isArray(v)&&v.every(r=>valid(r,initial.requests[0]));if(k==='board')return Array.isArray(v)&&v.length===4&&v.every(b=>typeof b==='boolean');if(k==='stage')return ['Open','Pledged','Received','Declined'].includes(v);if(k==='type')return ['Grant','Sponsorship','Gift'].includes(v);return typeof model[k]==='string'?typeof v==='string':typeof v==='number'&&v>=0&&v<=1e7&&(['amount','cash','other','fixed','unit','ask'].includes(k)?cents(v)/100===v:Number.isInteger(v))})}
+$('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;let next=JSON.parse(await file.text());if(next && next.alternative===undefined)next.alternative=60;if(next&&next.review===undefined)next.review=blankReview();if(next&&next.plan===undefined)next.plan=makePlan();if(!valid(next,initial))throw Error();if(!confirm('Replace this case with the selected file?'))return;d=next;tab=0;render();$('status').textContent='Case opened'}catch{$('status').textContent='Could not open this file. Choose a Studio case JSON.'}finally{e.target.value=''}};
 render()
 </script></html>
